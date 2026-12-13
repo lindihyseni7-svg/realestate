@@ -10,6 +10,7 @@
 .env.*
 !.env.example
 /App/database.php
+/config/database.php
 
 # IDE/editor files
 /.idea/
@@ -25,6 +26,8 @@ desktop.ini
 # Logs and runtime files
 /logs/*
 !/logs/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
 *.log
 
 # PHP/cache/temp files
@@ -34,8 +37,8 @@ desktop.ini
 /temp/
 
 # User uploaded files generated at runtime
-/public/uploads/*
-!/public/uploads/.gitkeep
+/public/uploads/listings/*
+!/public/uploads/listings/.gitkeep
 
 # Local database dumps/backups, except the prepared import file
 /database/*.dump
