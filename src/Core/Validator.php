@@ -32,7 +32,7 @@ final class Validator
 
         if ($value === '') {
             if (in_array('required', $rules, true)) {
-                $this->errors[$field] = "{$label} is required.";
+                $this->errors[$field] = "Fusha \"{$label}\" është e detyrueshme.";
             }
             $this->clean[$field] = null;
             return;
@@ -41,16 +41,16 @@ final class Validator
         foreach ($rules as $rule) {
             [$name, $arg] = array_pad(explode(':', $rule, 2), 2, null);
             $error = match ($name) {
-                'email' => filter_var($value, FILTER_VALIDATE_EMAIL) ? null : 'Enter a valid email address.',
-                'max' => mb_strlen($value) <= (int) $arg ? null : "{$label} must be at most {$arg} characters.",
-                'min' => mb_strlen($value) >= (int) $arg ? null : "{$label} must be at least {$arg} characters.",
-                'int' => preg_match('/^-?\d+$/', $value) ? null : "{$label} must be a whole number.",
-                'numeric' => is_numeric($value) && (float) $value >= 0 ? null : "{$label} must be a positive number.",
-                'between' => $this->between($value, (string) $arg) ? null : "{$label} is out of range.",
-                'date' => $this->isDate($value) ? null : "{$label} must be a valid date.",
-                'future' => $this->isDate($value) && $value >= date('Y-m-d') ? null : "{$label} can't be in the past.",
-                'in' => in_array($value, explode(',', (string) $arg), true) ? null : "Choose a valid {$label}.",
-                'phone' => preg_match('/^\+?[0-9 ()\-]{6,20}$/', $value) ? null : 'Enter a valid phone number.',
+                'email' => filter_var($value, FILTER_VALIDATE_EMAIL) ? null : 'Shkruani një adresë email të vlefshme.',
+                'max' => mb_strlen($value) <= (int) $arg ? null : "Fusha \"{$label}\" mund të ketë deri në {$arg} karaktere.",
+                'min' => mb_strlen($value) >= (int) $arg ? null : "Fusha \"{$label}\" duhet të ketë të paktën {$arg} karaktere.",
+                'int' => preg_match('/^-?\d+$/', $value) ? null : "Fusha \"{$label}\" duhet të jetë numër i plotë.",
+                'numeric' => is_numeric($value) && (float) $value >= 0 ? null : "Fusha \"{$label}\" duhet të jetë numër pozitiv.",
+                'between' => $this->between($value, (string) $arg) ? null : "Vlera e fushës \"{$label}\" nuk është e pranueshme.",
+                'date' => $this->isDate($value) ? null : "Fusha \"{$label}\" duhet të jetë datë e vlefshme.",
+                'future' => $this->isDate($value) && $value >= date('Y-m-d') ? null : "Data nuk mund të jetë në të kaluarën.",
+                'in' => in_array($value, explode(',', (string) $arg), true) ? null : "Zgjidhni një vlerë të vlefshme për \"{$label}\".",
+                'phone' => preg_match('/^\+?[0-9 ()\-]{6,20}$/', $value) ? null : 'Shkruani një numër telefoni të vlefshëm.',
                 default => null,
             };
             if ($error !== null) {

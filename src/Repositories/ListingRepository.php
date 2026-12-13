@@ -14,19 +14,36 @@ final class ListingRepository
         'price_asc' => 'l.price ASC, l.id DESC',
         'price_desc' => 'l.price DESC, l.id DESC',
         'area_desc' => 'l.area_m2 DESC, l.id DESC',
+        'popular' => 'l.views DESC, l.id DESC',
     ];
 
-    public const STATUSES = ['available' => 'Available', 'reserved' => 'Reserved', 'sold' => 'Sold / Let'];
-    public const PURPOSES = ['sale' => 'For sale', 'rent' => 'For rent'];
+    public const SORT_LABELS = [
+        'newest' => 'Më të rejat',
+        'price_asc' => 'Çmimi: nga më i ulëti',
+        'price_desc' => 'Çmimi: nga më i larti',
+        'area_desc' => 'Sipërfaqja më e madhe',
+        'popular' => 'Më të shikuarat',
+    ];
 
-    private const SELECT = 'SELECT l.*, t.name AS type_name, loc.name AS location_name,
-            a.name AS agent_name,
+    public const STATUSES = ['available' => 'Në dispozicion', 'reserved' => 'E rezervuar', 'sold' => 'E shitur / dhënë'];
+    public const PURPOSES = ['sale' => 'Shitje', 'rent' => 'Qira'];
+    public const MODERATION = ['approved' => 'E aprovuar', 'pending' => 'Në pritje', 'rejected' => 'E refuzuar'];
+
+    private const SELECT = 'SELECT l.*, t.name AS type_name, t.plural AS type_plural, t.slug AS type_slug, t.has_rooms,
+            loc.name AS location_name, loc.slug AS location_slug, loc.latitude AS location_lat, loc.longitude AS location_lng,
+            a.name AS agent_name, a.slug AS agent_slug, ag.name AS agency_name, ag.slug AS agency_slug,
+            CONCAT(o.first_name, \' \', o.last_name) AS owner_name,
             (SELECT li.path FROM listing_images li WHERE li.listing_id = l.id ORDER BY li.sort_order, li.id LIMIT 1) AS cover,
             (SELECT COUNT(*) FROM listing_images li2 WHERE li2.listing_id = l.id) AS photo_count
         FROM listings l
         JOIN property_types t ON t.id = l.type_id
-        JOIN agents a ON a.id = l.agent_id
+        LEFT JOIN agents a ON a.id = l.agent_id
+        LEFT JOIN agencies ag ON ag.id = a.agency_id
+        LEFT JOIN users o ON o.id = l.owner_id
         LEFT JOIN locations loc ON loc.id = l.location_id';
+
+    /** Conditions every public page applies: published, approved and not sold. */
+    private const PUBLIC = "l.status <> 'sold' AND l.moderation = 'approved'";
 
     /**
      * Public search. Sold listings are hidden; reserved ones stay visible with a badge.
@@ -66,14 +83,14 @@ final class ListingRepository
         $params = [];
 
         if ($publicOnly) {
-            $where[] = "l.status <> 'sold'";
+            $where[] = self::PUBLIC;
         } elseif (!empty($f['status']) && isset(self::STATUSES[$f['status']])) {
             $where[] = 'l.status = :status';
             $params['status'] = $f['status'];
         }
         if (!empty($f['q'])) {
-            $where[] = '(l.title LIKE :q1 OR l.address LIKE :q2)';
-            $params['q1'] = $params['q2'] = '%' . $f['q'] . '%';
+            $where[] = '(l.title LIKE :q1 OR l.address LIKE :q2 OR l.description LIKE :q3)';
+            $params['q1'] = $params['q2'] = $params['q3'] = '%' . $f['q'] . '%';
         }
         if (!empty($f['purpose']) && isset(self::PURPOSES[$f['purpose']])) {
             $where[] = 'l.purpose = :purpose';
@@ -99,9 +116,42 @@ final class ListingRepository
             $where[] = 'l.bedrooms >= :beds';
             $params['beds'] = (int) $f['beds'];
         }
+        if (!empty($f['min_area'])) {
+            $where[] = 'l.area_m2 >= :min_area';
+            $params['min_area'] = (int) $f['min_area'];
+        }
+        if (!empty($f['max_area'])) {
+            $where[] = 'l.area_m2 <= :max_area';
+            $params['max_area'] = (int) $f['max_area'];
+        }
+        if (!empty($f['elevator'])) {
+            $where[] = 'l.has_elevator = 1';
+        }
+        if (!empty($f['verified'])) {
+            $where[] = 'l.is_verified = 1';
+        }
+        if (!empty($f['moderation']) && in_array($f['moderation'], ['approved', 'pending', 'rejected'], true)) {
+            $where[] = 'l.moderation = :moderation';
+            $params['moderation'] = $f['moderation'];
+        }
         if (!empty($f['agent'])) {
             $where[] = 'l.agent_id = :agent';
             $params['agent'] = (int) $f['agent'];
+        }
+        if (!empty($f['agency'])) {
+            $where[] = 'l.agent_id IN (SELECT id FROM agents WHERE agency_id = :agency)';
+            $params['agency'] = (int) $f['agency'];
+        }
+        if (!empty($f['owner'])) {
+            $where[] = 'l.owner_id = :owner';
+            $params['owner'] = (int) $f['owner'];
+        }
+        if (!empty($f['since'])) {
+            $where[] = 'l.created_at > :since';
+            $params['since'] = $f['since'];
+        }
+        if (!empty($f['reduced'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM price_history ph WHERE ph.listing_id = l.id AND ph.price > l.price)';
         }
 
         return [$where, $params];
@@ -109,23 +159,61 @@ final class ListingRepository
 
     public function featured(int $limit = 6): array
     {
-        $sql = self::SELECT . " WHERE l.status = 'available'
+        $sql = self::SELECT . " WHERE l.status = 'available' AND l.moderation = 'approved'
             ORDER BY l.is_featured DESC, l.created_at DESC, l.id DESC LIMIT " . (int) $limit;
         return db()->query($sql)->fetchAll();
     }
 
-    public function latest(int $limit = 5): array
+    public function latest(int $limit = 5, bool $publicOnly = false): array
     {
-        return db()->query(self::SELECT . ' ORDER BY l.created_at DESC, l.id DESC LIMIT ' . (int) $limit)->fetchAll();
+        $where = $publicOnly ? ' WHERE ' . self::PUBLIC : '';
+        return db()->query(self::SELECT . $where . ' ORDER BY l.created_at DESC, l.id DESC LIMIT ' . (int) $limit)->fetchAll();
     }
 
+    public function countPublic(array $filters = []): int
+    {
+        [$where, $params] = $this->filters($filters, publicOnly: true);
+        $stmt = db()->prepare('SELECT COUNT(*) FROM listings l WHERE ' . implode(' AND ', $where));
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** A listing page. Hidden listings (pending, rejected, sold) are returned too; the controller decides who may see them. */
     public function findBySlug(string $slug): ?array
     {
         $stmt = db()->prepare(str_replace('a.name AS agent_name', 'a.name AS agent_name, a.email AS agent_email,
-            a.phone AS agent_phone, a.agency AS agent_agency, a.bio AS agent_bio, a.photo AS agent_photo', self::SELECT)
-            . " WHERE l.slug = ? AND l.status <> 'sold'");
+            a.phone AS agent_phone, a.title AS agent_title, a.photo AS agent_photo, ag.phone AS agency_phone,
+            o.phone AS owner_phone, o.email AS owner_email, o.created_at AS owner_since', self::SELECT)
+            . ' WHERE l.slug = ?');
         $stmt->execute([$slug]);
         return $stmt->fetch() ?: null;
+    }
+
+    public static function isPublic(array $listing): bool
+    {
+        return $listing['moderation'] === 'approved' && $listing['status'] !== 'sold';
+    }
+
+    /** Asking prices over time, oldest first. */
+    public function priceHistory(int $listingId): array
+    {
+        $stmt = db()->prepare('SELECT price, recorded_at FROM price_history WHERE listing_id = ? ORDER BY recorded_at, id');
+        $stmt->execute([$listingId]);
+        return $stmt->fetchAll();
+    }
+
+    /** Listings whose current price is below the first asking price, for the "price reduced" badge. */
+    public function reducedIds(array $ids): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $ids)));
+        if (!$ids) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = db()->prepare("SELECT l.id FROM listings l WHERE l.id IN ({$in})
+            AND EXISTS (SELECT 1 FROM price_history ph WHERE ph.listing_id = l.id AND ph.price > l.price)");
+        $stmt->execute($ids);
+        return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
     }
 
     public function find(int $id): ?array
@@ -137,7 +225,7 @@ final class ListingRepository
 
     public function similar(array $listing, int $limit = 3): array
     {
-        $sql = self::SELECT . " WHERE l.id <> :id AND l.status = 'available' AND l.purpose = :purpose
+        $sql = self::SELECT . " WHERE l.id <> :id AND l.status = 'available' AND l.moderation = 'approved' AND l.purpose = :purpose
             ORDER BY (l.type_id = :type) DESC, (l.location_id <=> :location) DESC, ABS(l.price - :price) ASC
             LIMIT " . (int) $limit;
         $stmt = db()->prepare($sql);
@@ -169,23 +257,145 @@ final class ListingRepository
     public function recordView(int $id): void
     {
         db()->prepare('UPDATE listings SET views = views + 1 WHERE id = ?')->execute([$id]);
+        db()->prepare('INSERT INTO listing_daily_views (listing_id, day, views) VALUES (?, CURDATE(), 1)
+            ON DUPLICATE KEY UPDATE views = views + 1')->execute([$id]);
     }
 
-    /** Listing counts per location, for the "browse by area" block. */
+    /** Points for the map: every public listing that has coordinates (its own or its area's). */
+    public function mapPoints(array $filters = []): array
+    {
+        [$where, $params] = $this->filters($filters, publicOnly: true);
+        $where[] = 'COALESCE(l.latitude, loc.latitude) IS NOT NULL';
+        $sql = 'SELECT l.id, l.slug, l.title, l.price, l.purpose, l.area_m2, l.bedrooms, t.name AS type_name, t.slug AS type_slug, loc.name AS location_name,
+                COALESCE(l.latitude, loc.latitude) AS lat, COALESCE(l.longitude, loc.longitude) AS lng,
+                (SELECT li.path FROM listing_images li WHERE li.listing_id = l.id ORDER BY li.sort_order, li.id LIMIT 1) AS cover
+            FROM listings l
+            JOIN property_types t ON t.id = l.type_id
+            LEFT JOIN locations loc ON loc.id = l.location_id
+            WHERE ' . implode(' AND ', $where) . ' LIMIT 500';
+        $stmt = db()->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
+    /** A user's own listings with the interest each one gets. */
+    public function forOwner(int $ownerId): array
+    {
+        $sql = str_replace(' AS photo_count', ' AS photo_count,
+                (SELECT COUNT(*) FROM favorites f WHERE f.listing_id = l.id) AS favorite_count,
+                (SELECT COUNT(*) FROM conversations c WHERE c.listing_id = l.id) AS conversation_count', self::SELECT)
+            . ' WHERE l.owner_id = ? ORDER BY l.created_at DESC, l.id DESC';
+        $stmt = db()->prepare($sql);
+        $stmt->execute([$ownerId]);
+        return $stmt->fetchAll();
+    }
+
+    public function findOwned(int $id, int $ownerId): ?array
+    {
+        $stmt = db()->prepare(self::SELECT . ' WHERE l.id = ? AND l.owner_id = ?');
+        $stmt->execute([$id, $ownerId]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** Views per day for one listing (or all listings) over the last N days, zero-filled. */
+    public function viewsPerDay(int $days = 14, ?int $listingId = null, ?int $ownerId = null): array
+    {
+        $sql = 'SELECT d.day, SUM(d.views) AS views FROM listing_daily_views d';
+        $params = [$days - 1];
+        $where = ' WHERE d.day >= CURDATE() - INTERVAL ? DAY';
+        if ($ownerId !== null) {
+            $sql .= ' JOIN listings l ON l.id = d.listing_id';
+            $where .= ' AND l.owner_id = ?';
+            $params[] = $ownerId;
+        }
+        if ($listingId !== null) {
+            $where .= ' AND d.listing_id = ?';
+            $params[] = $listingId;
+        }
+        $stmt = db()->prepare($sql . $where . ' GROUP BY d.day');
+        $stmt->execute($params);
+        $rows = array_column($stmt->fetchAll(), 'views', 'day');
+        $series = [];
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $day = date('Y-m-d', strtotime("-{$i} days"));
+            $series[$day] = (int) ($rows[$day] ?? 0);
+        }
+        return $series;
+    }
+
+    public function setModeration(int $id, string $moderation, ?string $note = null): void
+    {
+        db()->prepare('UPDATE listings SET moderation = ?, moderation_note = ?, updated_at = NOW() WHERE id = ?')
+            ->execute([$moderation, $note, $id]);
+    }
+
+    public function setFeatured(int $id, bool $featured): void
+    {
+        db()->prepare('UPDATE listings SET is_featured = ?, updated_at = NOW() WHERE id = ?')->execute([(int) $featured, $id]);
+    }
+
+    public function setVerified(int $id, bool $verified): void
+    {
+        db()->prepare('UPDATE listings SET is_verified = ?, updated_at = NOW() WHERE id = ?')->execute([(int) $verified, $id]);
+    }
+
+    /** Every city with its photo, the number of public listings and the cheapest price. */
     public function locationCounts(): array
     {
-        return db()->query("SELECT loc.id, loc.name, loc.type, COUNT(l.id) AS total, MIN(l.price) AS from_price
+        return db()->query("SELECT loc.id, loc.name, loc.slug, loc.image, loc.latitude, loc.longitude,
+                COUNT(l.id) AS total, SUM(l.purpose = 'sale') AS for_sale, SUM(l.purpose = 'rent') AS for_rent
             FROM locations loc
-            JOIN listings l ON l.location_id = loc.id AND l.status = 'available' AND l.purpose = 'sale'
-            GROUP BY loc.id, loc.name, loc.type
+            LEFT JOIN listings l ON l.location_id = loc.id AND " . self::PUBLIC . "
+            GROUP BY loc.id, loc.name, loc.slug, loc.image, loc.latitude, loc.longitude
             ORDER BY total DESC, loc.name")->fetchAll();
+    }
+
+    /** Every property type with its public listing count and a photo. */
+    public function typeTiles(): array
+    {
+        return db()->query("SELECT t.id, t.name, t.plural, t.slug, t.icon, COUNT(l.id) AS total,
+                (SELECT li.path FROM listing_images li JOIN listings l2 ON l2.id = li.listing_id
+                 WHERE l2.type_id = t.id AND l2.status <> 'sold' AND l2.moderation = 'approved'
+                 ORDER BY l2.is_featured DESC, l2.views DESC, li.sort_order, li.id LIMIT 1) AS cover
+            FROM property_types t
+            LEFT JOIN listings l ON l.type_id = t.id AND " . str_replace('l.', 'l.', self::PUBLIC) . "
+            GROUP BY t.id, t.name, t.plural, t.slug, t.icon
+            ORDER BY t.sort_order, t.name")->fetchAll();
+    }
+
+    /** Average asking price per m² by location (sale listings with a known area). */
+    public function pricePerSquareMetre(): array
+    {
+        return db()->query("SELECT loc.id, loc.name, COUNT(*) AS total,
+                ROUND(AVG(l.price / l.area_m2)) AS avg_m2, MIN(l.price) AS min_price, MAX(l.price) AS max_price
+            FROM listings l JOIN locations loc ON loc.id = l.location_id
+            WHERE l.purpose = 'sale' AND l.status <> 'sold' AND l.moderation = 'approved' AND l.area_m2 > 0
+            GROUP BY loc.id, loc.name
+            ORDER BY avg_m2 DESC")->fetchAll();
+    }
+
+    /** Listings by id, in the order given, for the saved-properties page. */
+    public function byIds(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn ($id) => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        $ids = array_slice($ids, 0, 50);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = db()->prepare(self::SELECT . " WHERE l.id IN ({$placeholders}) AND " . self::PUBLIC);
+        $stmt->execute($ids);
+        $rows = array_column($stmt->fetchAll(), null, 'id');
+        return array_values(array_filter(array_map(static fn ($id) => $rows[$id] ?? null, $ids)));
     }
 
     public function stats(): array
     {
         return db()->query("SELECT
                 COUNT(*) AS total,
-                SUM(status = 'available') AS available,
+                SUM(status = 'available' AND moderation = 'approved') AS available,
+                SUM(moderation = 'pending') AS pending,
+                SUM(is_verified = 1) AS verified,
                 SUM(status = 'reserved') AS reserved,
                 SUM(status = 'sold') AS sold,
                 COALESCE(SUM(views), 0) AS views,
@@ -195,7 +405,19 @@ final class ListingRepository
 
     public function mostViewed(int $limit = 5): array
     {
-        return db()->query('SELECT id, title, slug, views, status FROM listings ORDER BY views DESC, id DESC LIMIT ' . (int) $limit)->fetchAll();
+        return db()->query(self::SELECT . ' ORDER BY l.views DESC, l.id DESC LIMIT ' . (int) $limit)->fetchAll();
+    }
+
+    public function pending(int $limit = 20): array
+    {
+        return db()->query(self::SELECT . " WHERE l.moderation = 'pending' ORDER BY l.created_at ASC LIMIT " . (int) $limit)->fetchAll();
+    }
+
+    public function forAgent(int $agentId, int $limit = 12): array
+    {
+        $stmt = db()->prepare(self::SELECT . ' WHERE l.agent_id = ? AND ' . self::PUBLIC . ' ORDER BY l.is_featured DESC, l.created_at DESC LIMIT ' . (int) $limit);
+        $stmt->execute([$agentId]);
+        return $stmt->fetchAll();
     }
 
     /* ---------- Writes ---------- */
@@ -210,6 +432,7 @@ final class ListingRepository
             $pdo->prepare($sql)->execute($data);
             $id = (int) $pdo->lastInsertId();
             $this->syncAmenities($id, $amenityIds);
+            $pdo->prepare('INSERT INTO price_history (listing_id, price) VALUES (?, ?)')->execute([$id, $data['price']]);
             return $id;
         });
     }
@@ -225,6 +448,9 @@ final class ListingRepository
             $data['id'] = $id;
             $pdo->prepare("UPDATE listings SET {$sets}, updated_at = NOW() WHERE id = :id")->execute($data);
             $this->syncAmenities($id, $amenityIds);
+            if ($current && isset($data['price']) && (float) $current['price'] !== (float) $data['price']) {
+                $pdo->prepare('INSERT INTO price_history (listing_id, price) VALUES (?, ?)')->execute([$id, $data['price']]);
+            }
         });
     }
 
@@ -244,7 +470,7 @@ final class ListingRepository
     public function syncAmenities(int $listingId, array $amenityIds): void
     {
         db()->prepare('DELETE FROM amenity_listing WHERE listing_id = ?')->execute([$listingId]);
-        $insert = db()->prepare('INSERT INTO amenity_listing (amenity_id, listing_id, created_at, updated_at) VALUES (?, ?, NOW(), NOW())');
+        $insert = db()->prepare('INSERT INTO amenity_listing (amenity_id, listing_id) VALUES (?, ?)');
         foreach (array_unique(array_map('intval', $amenityIds)) as $amenityId) {
             if ($amenityId > 0) {
                 $insert->execute([$amenityId, $listingId]);

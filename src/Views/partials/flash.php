@@ -1,4 +1,4 @@
-<?php foreach (['success' => 'check', 'error' => 'alert-circle'] as $type => $iconName):
+<?php foreach (['success' => 'check', 'error' => 'circle-alert'] as $type => $iconName):
     $message = flash($type);
     if ($message === null) continue; ?>
     <div class="flash flash-<?= $type ?>" role="<?= $type === 'error' ? 'alert' : 'status' ?>">

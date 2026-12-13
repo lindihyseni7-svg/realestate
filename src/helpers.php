@@ -5,9 +5,14 @@ use RealEstate\Core\Database;
 
 /* ---------- Environment ---------- */
 
+/**
+ * Debug mode shows full error details instead of the friendly error page.
+ * Turn it on with APP_DEBUG=1, or temporarily on shared hosting by creating an
+ * empty file config/debug (the config folder is not reachable from the web).
+ */
 function app_debug(): bool
 {
-    return getenv('APP_DEBUG') === '1';
+    return getenv('APP_DEBUG') === '1' || is_file(ROOT_PATH . '/config/debug');
 }
 
 function is_https(): bool
@@ -48,6 +53,9 @@ function log_exception(Throwable $e): void
 {
     $dir = ROOT_PATH . '/storage/logs';
     $line = sprintf("[%s] %s: %s in %s:%d\n", date('c'), get_class($e), $e->getMessage(), $e->getFile(), $e->getLine());
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
     if (is_dir($dir) && is_writable($dir)) {
         @file_put_contents($dir . '/app.log', $line, FILE_APPEND | LOCK_EX);
     } else {
@@ -161,7 +169,12 @@ function partial(string $template, array $data = []): void
 function render_error(int $status): void
 {
     http_response_code($status);
-    $title = $status === 404 ? 'Page not found' : ($status === 403 ? 'Not allowed' : 'Something went wrong');
+    $title = match ($status) {
+        404 => 'Faqja nuk u gjet',
+        403 => 'Nuk keni qasje',
+        429 => 'Shumë kërkesa',
+        default => 'Diçka shkoi keq',
+    };
     try {
         view('errors/error', ['status' => $status, 'title' => $title, 'pageTitle' => $title]);
     } catch (Throwable) {
@@ -175,10 +188,109 @@ function abort(int $status): never
     exit;
 }
 
-function money(float|string $amount, string $purpose = 'sale'): string
+function money(float|string|null $amount, string $purpose = 'sale'): string
 {
-    $formatted = '€' . number_format((float) $amount, 0, '.', ',');
-    return $purpose === 'rent' ? $formatted . ' / month' : $formatted;
+    $formatted = number_format((float) $amount, 0, ',', '.') . ' €';
+    return $purpose === 'rent' ? $formatted . ' / muaj' : $formatted;
+}
+
+function number(int|float|string|null $value): string
+{
+    return number_format((float) $value, 0, ',', '.');
+}
+
+function purpose_label(string $purpose): string
+{
+    return $purpose === 'rent' ? 'Me qira' : 'Në shitje';
+}
+
+/** "3 ditë më parë" style relative dates. */
+function time_ago(?string $datetime): string
+{
+    if (!$datetime) {
+        return '';
+    }
+    $seconds = time() - strtotime($datetime);
+    return match (true) {
+        $seconds < 60 => 'tani',
+        $seconds < 3600 => intdiv($seconds, 60) . ' min më parë',
+        $seconds < 86400 => intdiv($seconds, 3600) . ' orë më parë',
+        $seconds < 172800 => 'dje',
+        $seconds < 2592000 => intdiv($seconds, 86400) . ' ditë më parë',
+        $seconds < 31536000 => (intdiv($seconds, 2592000) === 1 ? '1 muaj' : intdiv($seconds, 2592000) . ' muaj') . ' më parë',
+        default => date('d.m.Y', strtotime($datetime)),
+    };
+}
+
+function date_sq(?string $datetime, bool $withTime = false): string
+{
+    if (!$datetime) {
+        return '';
+    }
+    $months = ['jan', 'shk', 'mar', 'pri', 'maj', 'qer', 'kor', 'gus', 'sht', 'tet', 'nën', 'dhj'];
+    $ts = strtotime($datetime);
+    $out = date('j', $ts) . ' ' . $months[(int) date('n', $ts) - 1] . ' ' . date('Y', $ts);
+    return $withTime ? $out . ', ' . date('H:i', $ts) : $out;
+}
+
+function initials(string $name): string
+{
+    $parts = preg_split('/\s+/', trim($name)) ?: [];
+    $letters = array_map(static fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)), array_slice($parts, 0, 2));
+    return implode('', $letters) ?: '?';
+}
+
+/** A person's photo, or their initials when there is no photo file. */
+function avatar(string $name, ?string $photo = null, string $class = 'avatar'): string
+{
+    if ($photo && is_file(ROOT_PATH . '/public/' . ltrim($photo, '/'))) {
+        return '<img class="' . e($class) . '" src="' . e(upload_url($photo)) . '" alt="" loading="lazy" width="96" height="96">';
+    }
+    return '<span class="' . e($class) . '" aria-hidden="true">' . e(initials($name)) . '</span>';
+}
+
+function listing_url(array $listing): string
+{
+    return url('/properties/' . $listing['slug']);
+}
+
+/* ---------- Settings and mail ---------- */
+
+function setting(string $name, string $default = ''): string
+{
+    static $settings = null;
+    if ($settings === null) {
+        try {
+            $settings = array_column(db()->query('SELECT name, value FROM settings')->fetchAll(), 'value', 'name');
+        } catch (Throwable) {
+            $settings = [];
+        }
+    }
+    return $settings[$name] ?? $default;
+}
+
+function site_name(): string
+{
+    return setting('site_name', 'RealEstate KS');
+}
+
+/**
+ * Every email the app sends is stored in email_outbox first, then handed to mail().
+ * Free hosting often blocks outgoing mail, so the outbox is the record of what was sent.
+ */
+function send_mail(string $to, string $subject, string $body): bool
+{
+    $headers = 'From: ' . site_name() . ' <no-reply@' . preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? 'localhost') . ">\r\n"
+        . "Content-Type: text/plain; charset=UTF-8\r\n";
+    $sent = function_exists('mail') && @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
+    db()->prepare('INSERT INTO email_outbox (recipient, subject, body, sent) VALUES (?, ?, ?, ?)')
+        ->execute([$to, $subject, $body, (int) $sent]);
+    return $sent;
+}
+
+function absolute_url(string $path): string
+{
+    return (is_https() ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost') . url($path);
 }
 
 function icon(string $name, string $class = 'icon'): string
@@ -266,7 +378,7 @@ function verify_csrf(): void
     $token = $_POST['_token'] ?? '';
     if (!is_string($token) || !hash_equals(csrf_token(), $token)) {
         http_response_code(419);
-        flash('error', 'Your session expired. Please try again.');
+        flash('error', 'Sesioni skadoi. Provoni përsëri.');
         back();
     }
 }
@@ -289,28 +401,65 @@ function auth_user(): ?array
     return $_SESSION['user'] ?? null;
 }
 
+function auth_id(): ?int
+{
+    return isset($_SESSION['user']['id']) ? (int) $_SESSION['user']['id'] : null;
+}
+
 function is_admin(): bool
 {
     return (auth_user()['role'] ?? null) === 'admin';
+}
+
+/** Admins and the read-only demo admin can open the admin panel. */
+function is_staff(): bool
+{
+    return in_array(auth_user()['role'] ?? null, ['admin', 'viewer'], true);
 }
 
 function require_login(): array
 {
     $user = auth_user();
     if ($user === null) {
-        $_SESSION['intended'] = request_path();
+        if (!is_post()) {
+            $_SESSION['intended'] = request_path() . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : '');
+        }
+        flash('error', 'Kyçuni për të vazhduar.');
         redirect('/login');
     }
     return $user;
 }
 
-/** Write actions in the dashboard need the admin role; the demo viewer can only look. */
-function require_admin(): array
+function require_staff(): array
 {
     $user = require_login();
+    if (!is_staff()) {
+        abort(403);
+    }
+    return $user;
+}
+
+/** Write actions in the admin panel need the admin role; the demo admin can only look. */
+function require_admin(): array
+{
+    $user = require_staff();
     if ($user['role'] !== 'admin') {
-        flash('error', 'The demo account is read-only. Changes are disabled.');
+        flash('error', 'Llogaria demo e administratorit është vetëm për shikim. Ndryshimet janë të çaktivizuara.');
         back('/admin');
     }
     return $user;
+}
+
+/** Wraps a fetch() call so it returns JSON instead of a redirect. */
+function wants_json(): bool
+{
+    return str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+}
+
+function json_response(array $data, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
 }

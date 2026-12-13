@@ -1,135 +1,126 @@
-# Prona: real estate listings and agency dashboard
+# RealEstate KS
 
-Prona is a property website for a small agency in Kosovo. Visitors search apartments, houses and commercial space for sale or rent, look through photo galleries and send a viewing request straight to the listing agent. Agents work from a dashboard where they publish listings, upload photos, and follow every inquiry from "new" to "closed".
+A property marketplace for Kosovo. Private owners publish their homes, land and shops for free, verified agencies have their own profiles, and buyers search, compare and message owners without leaving the site. An administrator reviews every new listing before it goes public, handles reports from visitors and follows the platform in an analytics dashboard.
 
-It is written in plain PHP 8 with PDO and MySQL/MariaDB, with no framework and no Composer packages, so it runs on any shared host (it is deployed on InfinityFree).
+It is written in plain PHP 8 and MySQL with no framework and no Composer packages, so it runs on ordinary shared hosting (the live demo runs on InfinityFree). The interface is in Albanian.
 
-## Demo
+**Live demo:** https://realestate-ks.infinityfreeapp.com/
 
-| | |
-|---|---|
-| Website | the public pages need no account |
-| Dashboard | `/login` |
-| Read-only demo account | `demo@realestate.test` / `DemoViewer2026!` |
+| Demo account | Email | Password | What you can do |
+| --- | --- | --- | --- |
+| User | `perdorues@realestate.test` | `Demo2026!` | Dashboard with own listings, favorites, saved searches and real conversations |
+| Admin (view only) | `demo@realestate.test` | `DemoViewer2026!` | Opens every admin screen; every change is blocked on the server |
 
-The demo account can open every dashboard screen, but all saving, uploading and deleting is blocked on the server, not only hidden in the interface.
+You can also register your own account, publish a property with photos and watch it go through the approval queue.
+
+![Home page](docs/screenshots/home.jpg)
+
+| Search with filters | Property page | Agencies and agents |
+| --- | --- | --- |
+| ![Search](docs/screenshots/properties.jpg) | ![Property page](docs/screenshots/listing.jpg) | ![Agencies](docs/screenshots/agencies.jpg) |
+
+| User dashboard | Messages | Publishing a property |
+| --- | --- | --- |
+| ![User dashboard](docs/screenshots/account.jpg) | ![Messages](docs/screenshots/messages.jpg) | ![Listing form](docs/screenshots/listing-form.jpg) |
+
+| Admin overview | Approval queue | Analytics |
+| --- | --- | --- |
+| ![Admin overview](docs/screenshots/admin.jpg) | ![Moderation](docs/screenshots/moderation.jpg) | ![Analytics](docs/screenshots/analytics.jpg) |
+
+## Highlights
+
+- **A full marketplace flow:** register, publish with photos and a pin on the map, wait for approval, get messages from buyers, reply, mark the property reserved or sold.
+- **Moderation built in:** new listings from users enter a queue; the admin approves or rejects with a reason the owner sees. Visitors can report a listing, and resolving a report can take it off the site in one step.
+- **Tools that help people decide:** interactive map with price pins, side-by-side comparison of up to four properties, price history with every drop, price per m², a mortgage calculator with a yearly amortization table, and saved searches that count new matches since the last visit.
+- **Built for shared hosting:** no framework, no build step, no external CDN. The map library is served from the project, and every email is also kept in an outbox in the admin panel because free hosts often block `mail()`.
 
 ## Features
 
-**Public site**
+### Public site
+- **Home page** with a search for sale or rent by city, category and budget, property categories with live counts, featured listings, the most searched cities, a map with every listing, the newest listings, a "how it works" guide and the partner agencies.
+- **Search** by keyword, city, category, price, area, bedrooms, elevator, verified only and reduced price, with five sort orders. Results can be shown as a grid or on the map, and every filter stays in the URL.
+- **Property page** with a photo gallery (thumbnails, arrows, keyboard and swipe), all details, amenities, the exact location on the map, price history, a mortgage calculator and similar properties.
+- **Contact that fits the seller:** agent listings have a viewing request form with a preferred date; private listings let signed-in users message the owner directly.
+- **Favorites** work for guests too (kept in the browser) and move into the account at sign-in or registration.
+- **Compare** up to four properties: price, €/m², rooms, floor, year, amenities, with the best value in each row highlighted.
+- **Map page** with filters and price pins (white for sale, green for rent).
+- **Agencies and agents** with profile pages, their active listings and a contact form.
+- Mortgage calculator, about and contact pages, and Albanian error pages.
 
-- Home page with a quick search (buy or rent, location, type, max price), featured listings, areas with live counts and starting prices, and the agent team.
-- Search page with filters for keyword, purpose, location, type, price range, bedrooms and agent; four sort orders; pagination that keeps every filter in the URL, so a search can be bookmarked or shared.
-- Listing page with a photo gallery (thumbnails, arrows, keyboard), key facts, price per m², features, the agent's contact details, similar properties, and an inquiry form with an optional viewing date.
-- Reserved listings stay visible with a badge; sold or let listings disappear from the site but stay in the dashboard.
-- Agents page and a contact form.
+### User dashboard
+- Overview with views of the user's own listings over 14 days, unread messages, favorites and new matches for saved searches.
+- My listings with views, saves and conversations per property, and inline status changes (available, reserved, sold).
+- Publish and edit form with categories that show or hide rooms, a pin map that centers on the chosen city, drag-and-drop photos with previews, cover photo selection and photo removal.
+- Messages: an inbox grouped by property, unread counts, read receipts, and a thread view.
+- Favorites, saved searches, profile and account settings (password change, account deletion with password confirmation).
 
-**Dashboard**
+### Admin panel
+- Overview: live figures, a 14-day views chart, the approval queue, open reports, latest inquiries and the week's most viewed listings.
+- Analytics for 7, 30 or 90 days: views, new users, new listings, messages and inquiries per day, listings by city and category, average €/m² per city, and the most requested properties with their conversion rate.
+- Properties: tabs by moderation state, filters by city, status, owner and keyword, approve, reject with a reason, verify, feature on the home page, edit and delete.
+- Users: search, change role, suspend or reactivate, delete. The shared demo accounts are protected.
+- Reports, inquiries, agencies, agents, categories, cities and amenities, platform settings (contact details, approval on or off, results per page, photo limit) and the email outbox.
+- Three roles: `admin`, `viewer` (read-only, used for the public demo) and `user`.
 
-- Overview with active listings, new inquiries, booked viewings, the average asking price, a 14-day inquiry chart and the most viewed listings.
-- Listings: create, edit, delete, change status inline, mark as featured, pick features, upload up to 12 photos, choose the cover photo, remove photos.
-- Inquiries inbox: filter by status, search by name or email, open an inquiry to see the property and the requested viewing date, reply by email or phone, move it through New → Contacted → Viewing booked → Closed.
-- Agents, property types, locations, amenities and users managed through one generic CRUD module.
-- Two roles: `admin` (full access) and `viewer` (read-only).
+## Tech stack
 
-## How a request flows
+| Layer | Choice |
+| --- | --- |
+| Backend | PHP 8.1+, PDO, MySQL / MariaDB |
+| Frontend | Server-rendered PHP templates, hand-written CSS, small vanilla JavaScript files |
+| Map | Leaflet with OpenStreetMap tiles (library served locally) |
+| Icons | Lucide, inlined as SVG |
+| Hosting | Apache with `.htaccess` (InfinityFree) |
+
+## Architecture
 
 ```
 Browser ──► .htaccess ──► index.php ──► src/bootstrap.php ──► Router ──► Controller ──► Repository ──► MySQL
                                                                               │
-                                                                              └──► View (PHP template inside a layout)
+                                                                              └──► View (template inside a layout)
 ```
 
-1. `.htaccess` serves real files under `public/` directly and sends every other URL to `index.php`. It also refuses requests for source code, config, logs, SQL dumps and dotfiles.
-2. `src/bootstrap.php` registers the autoloader, security headers, a hardened session cookie and a global error handler (a friendly 500 page for visitors, the details in `storage/logs/app.log`).
-3. `src/routes.php` maps URLs to controller methods. Route patterns can hold typed placeholders, for example `/admin/listings/{id:\d+}`. Every POST route is checked for a CSRF token before its handler runs.
-4. Controllers validate input, call repositories and render a view. All SQL lives in the repositories and uses prepared statements.
-5. After a form is submitted the app always redirects (Post/Redirect/Get). Validation errors and the old input travel through the session, so the form comes back filled in with messages next to the right fields.
-
-## Security
-
-- **CSRF:** one token per session, checked with `hash_equals` on every POST.
-- **SQL injection:** PDO prepared statements everywhere, with emulated prepares turned off. Column and table names in the generic CRUD come from a fixed whitelist in the controller, never from the request.
-- **XSS:** every value printed in a template goes through `e()` (`htmlspecialchars`).
-- **Passwords:** `password_hash` / `password_verify`, with automatic rehashing when PHP's default algorithm changes. An unknown email still runs a full hash check, so response times don't reveal which accounts exist.
-- **Sessions:** HttpOnly, SameSite=Lax, Secure on HTTPS, strict mode; the session ID is regenerated on sign-in and sign-out.
-- **Brute force and spam:** a rate limiter stored in MySQL (no Redis needed on shared hosting). Sign-in allows 5 attempts per email and IP and 20 per IP every 15 minutes; inquiries and contact messages allow 5 per hour per IP. Public forms also carry a hidden honeypot field.
-- **Uploads:** the file type is read from the file's bytes (`getimagesize`), not from its name or the browser's claim. Only JPG, PNG and WebP up to 5 MB are accepted, files get random names, and `public/uploads/.htaccess` stops anything in that folder from being executed.
-- **Roles:** every write action calls `require_admin()` on the server.
-- **Safe deletes:** a property type, location or agent that is still used by listings can't be deleted, because the foreign keys would cascade and silently remove those listings.
-
-## Performance
-
-- One PDO connection per request, opened only when needed.
-- Indexes on the columns the search filters and sorts by (`status, purpose, type_id, price`, `location_id`, `slug`).
-- The cover photo and photo count come from subqueries in the same listing query, so a page of results is two queries (count + rows) no matter how many listings are on it.
-- Icons are inline SVG rendered by PHP: no icon font and no extra request. The site has no CSS framework and about 3 KB of JavaScript, and every page works without JavaScript.
-- Images are lazy-loaded below the fold; CSS and JS URLs carry a file-modified version so they can be cached for days.
-- A listing's view counter increases once per visitor session, not on every refresh.
-
-## Project structure
+- **Front controller and router:** every URL goes through `index.php`. Routes use typed placeholders such as `/admin/listings/{id:\d+}`, and every POST route checks a CSRF token before its handler runs.
+- **Controllers** are grouped by area: public pages, `Account\` for the user dashboard and `Admin\` for the panel. A shared `ListingForm` service validates and stores listings for both owners and admins.
+- **Repositories** hold all SQL, always with prepared statements. Search filters are built once and reused by the grid, the map and saved searches.
+- **Post/Redirect/Get** after every form, with errors and old input carried in the session so forms come back filled in.
+- **One generic CRUD module** drives agencies, agents, categories, cities and amenities from a configuration array (fields, validation rules, list columns, usage checks before delete).
 
 ```
-realestate/
-├── index.php                 Front controller
-├── .htaccess                 Rewrites and access rules
-├── config/
-│   └── database.sample.php   Copy to database.php with your credentials
-├── database/
-│   ├── infinityfree_01_schema.sql
-│   ├── infinityfree_02_data.sql
-│   └── migrations/
-│       ├── 002_platform_upgrade.sql
-│       └── 003_listing_photos.sql
-├── public/
-│   ├── css/  site.css, admin.css
-│   ├── js/   site.js, admin.js
-│   ├── images/  favicon, placeholder, listings/ (demo photos)
-│   └── uploads/listings/     Photos uploaded from the dashboard
-├── src/
-│   ├── bootstrap.php         Autoloader, headers, session, error handling
-│   ├── helpers.php           url(), e(), csrf, flash, auth helpers, icon()
-│   ├── routes.php
-│   ├── icons.php             The SVG icons the views use
-│   ├── Core/                 Database, Router, Validator, RateLimiter, Paginator, ImageUploader, Str
-│   ├── Repositories/         ListingRepository, InquiryRepository, CatalogRepository, UserRepository
-│   ├── Controllers/          Public pages and auth
-│   │   └── Admin/            Dashboard, listings, inquiries, generic resources
-│   └── Views/                layouts/, partials/, pages/, admin/, errors/
-└── storage/logs/             Error log (not web accessible)
+src/
+├── Controllers/        public pages, Account/ (user dashboard), Admin/ (panel)
+├── Core/               Router, Database, Validator, Paginator, RateLimiter, ImageUploader
+├── Repositories/       Listing, User, Message, Favorite, SavedSearch, Report, Analytics, ...
+├── Services/           ListingForm (validation and photo storage shared by owners and admins)
+├── Views/              layouts, pages, account, admin, partials
+├── helpers.php         escaping, auth, formatting (Albanian dates, prices, plurals)
+└── routes.php
+public/                 css, js, images, vendor/leaflet, uploads
+database/install.sql    schema and demo data
 ```
 
 ## Database
 
-| Table | Purpose |
-|---|---|
-| `listings` | Title, slug, purpose (sale/rent), status, price, size, rooms, floor, year built, featured flag, view count |
-| `listing_images` | Photos per listing; `sort_order` 0 is the cover |
-| `amenities`, `amenity_listing` | Features and the many-to-many link |
-| `property_types`, `locations`, `agents` | Lookup data used by listings |
-| `contacts` | Inquiries from the contact page and from listing pages, with optional listing, phone, viewing date and status |
-| `users` | Dashboard accounts with a role (`admin` or `viewer`) |
-| `rate_limits` | Hashed rate-limit buckets |
+21 tables. The main ones:
 
-The migrations use `ADD COLUMN IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS`, so they can be run more than once. These need MariaDB (used by XAMPP and InfinityFree).
+- `listings` with `listing_images`, `amenity_listing`, `price_history` (every price change) and `listing_daily_views` (one row per listing per day, used for charts).
+- `users`, `favorites`, `saved_searches`, `conversations` and `messages` for everything a signed-in user does.
+- `agencies` and `agents`, `locations` with coordinates, `property_types` and `amenities`.
+- `contacts` (viewing requests and contact messages), `reports`, `password_resets`, `email_outbox`, `settings` and `rate_limits`.
 
-## Running it locally (XAMPP)
+The demo data has 34 properties in 8 cities, 4 agencies with 8 agents, 19 users, conversations, reports and three months of daily views. Dates are relative to the import time, so the demo always looks current.
 
-1. Put the folder in `htdocs/realestate` and start Apache and MySQL.
-2. In phpMyAdmin create a database called `realestate` and import, in this order:
-   `database/infinityfree_01_schema.sql`, `database/infinityfree_02_data.sql`, `database/migrations/002_platform_upgrade.sql`, `database/migrations/003_listing_photos.sql`.
-3. With XAMPP's default `root` user and empty password nothing else is needed. Otherwise copy `config/database.sample.php` to `config/database.php` and fill it in.
-4. Open `http://localhost/realestate`.
+## Security
 
-Set `APP_DEBUG=1` in the environment (for example `SetEnv APP_DEBUG 1` in your local Apache config) to see full error details instead of the friendly error page.
-
-## Deploying to shared hosting
-
-1. Upload the project, without `.git`.
-2. Create `config/database.php` on the server with the host, database, user and password from the hosting panel. The file is git-ignored and blocked from the web.
-3. Run the two migration files in the host's phpMyAdmin.
-4. Make sure `public/uploads/listings` and `storage/logs` are writable.
+- CSRF token on every POST, checked with `hash_equals`.
+- Prepared statements everywhere with emulated prepares off; table and column names in the generic CRUD come from a fixed whitelist.
+- Every value printed in a template is escaped.
+- `password_hash` with automatic rehashing. Password reset tokens are stored hashed, expire after one hour, and the reset form gives the same answer for unknown emails.
+- Hardened session cookie (HttpOnly, SameSite, Secure on HTTPS) and a new session ID at sign-in and sign-out.
+- Rate limits stored in MySQL for sign-in, registration, password reset, messages, reports and contact forms, plus a honeypot field on public forms.
+- Uploads are checked by their content (`getimagesize`), limited to JPG, PNG and WebP up to 5 MB, renamed randomly, and the upload folder cannot run scripts.
+- Roles are enforced on the server for every action; hidden listings return 404 to everyone except their owner and staff.
 
 ## Photos
 
-The demo listing photos are from [Unsplash](https://unsplash.com) and are used under the Unsplash License. Sources are listed in `public/images/listings/CREDITS.txt`.
+Property, city, agent and agency photos are from Unsplash and are used for demonstration only. All people, agencies and listings in the demo are fictional.

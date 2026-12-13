@@ -46,29 +46,29 @@ final class ImageUploader
     {
         if ($file['error'] !== UPLOAD_ERR_OK) {
             throw new RuntimeException(match ($file['error']) {
-                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'One of the photos is larger than the server allows.',
-                default => 'A photo could not be uploaded. Please try again.',
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Njëra nga fotot është më e madhe se sa lejon serveri.',
+                default => 'Fotoja nuk u ngarkua. Provoni përsëri.',
             });
         }
         if ($file['size'] > self::MAX_BYTES) {
-            throw new RuntimeException('Each photo must be 5 MB or smaller.');
+            throw new RuntimeException('Çdo foto duhet të jetë deri në 5 MB.');
         }
         if (!is_uploaded_file($file['tmp_name'])) {
-            throw new RuntimeException('Invalid upload.');
+            throw new RuntimeException('Ngarkim i pavlefshëm.');
         }
         $info = @getimagesize($file['tmp_name']);
         $type = $info[2] ?? null;
         if (!isset(self::TYPES[$type])) {
-            throw new RuntimeException('Only JPG, PNG and WebP photos are accepted.');
+            throw new RuntimeException('Pranohen vetëm foto JPG, PNG dhe WebP.');
         }
 
         $dir = ROOT_PATH . '/public/uploads/listings';
         if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
-            throw new RuntimeException('The upload folder is not writable.');
+            throw new RuntimeException('Dosja e ngarkimeve nuk lejon shkrim.');
         }
         $name = bin2hex(random_bytes(12)) . '.' . self::TYPES[$type];
         if (!@move_uploaded_file($file['tmp_name'], $dir . '/' . $name)) {
-            throw new RuntimeException('The photo could not be saved.');
+            throw new RuntimeException('Fotoja nuk u ruajt.');
         }
         return 'uploads/listings/' . $name;
     }

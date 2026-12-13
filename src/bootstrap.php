@@ -27,7 +27,7 @@ if (!app_debug()) {
 
 // Turn warnings and notices into exceptions so nothing fails silently.
 set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
-    if (!(error_reporting() & $severity)) {
+    if (!(error_reporting() & $severity) || in_array($severity, [E_DEPRECATED, E_USER_DEPRECATED], true)) {
         return false;
     }
     throw new ErrorException($message, 0, $severity, $file, $line);

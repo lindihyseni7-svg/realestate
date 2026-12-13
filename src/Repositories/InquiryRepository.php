@@ -9,16 +9,16 @@ use RealEstate\Core\Paginator;
 final class InquiryRepository
 {
     public const STATUSES = [
-        'new' => 'New',
-        'contacted' => 'Contacted',
-        'viewing' => 'Viewing booked',
-        'closed' => 'Closed',
+        'new' => 'E re',
+        'contacted' => 'U kontaktua',
+        'viewing' => 'Vizitë e caktuar',
+        'closed' => 'E mbyllur',
     ];
 
     public function create(array $data): int
     {
-        $sql = 'INSERT INTO contacts (listing_id, first_name, last_name, email, phone, preferred_date, department, message, status, created_at, updated_at)
-            VALUES (:listing_id, :first_name, :last_name, :email, :phone, :preferred_date, :department, :message, \'new\', NOW(), NOW())';
+        $sql = 'INSERT INTO contacts (listing_id, agency_id, first_name, last_name, email, phone, preferred_date, department, message, status, created_at, updated_at)
+            VALUES (:listing_id, :agency_id, :first_name, :last_name, :email, :phone, :preferred_date, :department, :message, \'new\', NOW(), NOW())';
         db()->prepare($sql)->execute($data);
         return (int) db()->lastInsertId();
     }
@@ -41,8 +41,8 @@ final class InquiryRepository
         $count->execute($params);
         $pager = Paginator::fromRequest((int) $count->fetchColumn(), $perPage);
 
-        $stmt = db()->prepare('SELECT c.*, l.title AS listing_title, l.slug AS listing_slug
-            FROM contacts c LEFT JOIN listings l ON l.id = c.listing_id' . $whereSql
+        $stmt = db()->prepare('SELECT c.*, l.title AS listing_title, l.slug AS listing_slug, ag.name AS agency_name
+            FROM contacts c LEFT JOIN listings l ON l.id = c.listing_id LEFT JOIN agencies ag ON ag.id = c.agency_id' . $whereSql
             . " ORDER BY c.status = 'new' DESC, c.created_at DESC, c.id DESC LIMIT {$pager->perPage} OFFSET {$pager->offset}");
         $stmt->execute($params);
 
@@ -52,10 +52,11 @@ final class InquiryRepository
     public function find(int $id): ?array
     {
         $stmt = db()->prepare('SELECT c.*, l.title AS listing_title, l.slug AS listing_slug, l.price AS listing_price,
-                l.purpose AS listing_purpose, a.name AS agent_name, a.email AS agent_email
+                l.purpose AS listing_purpose, a.name AS agent_name, a.email AS agent_email, ag.name AS agency_name
             FROM contacts c
             LEFT JOIN listings l ON l.id = c.listing_id
             LEFT JOIN agents a ON a.id = l.agent_id
+            LEFT JOIN agencies ag ON ag.id = c.agency_id
             WHERE c.id = ?');
         $stmt->execute([$id]);
         return $stmt->fetch() ?: null;

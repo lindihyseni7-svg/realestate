@@ -11,6 +11,7 @@
 !.env.example
 /App/database.php
 /config/database.php
+/config/debug
 
 # IDE/editor files
 /.idea/

@@ -3,7 +3,7 @@ RewriteEngine On
 
 # Internal code, config, logs, database dumps and docs are never served.
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
-RewriteRule ^(src|config|storage|database|App|Core|vendor)(/|$) - [F,L]
+RewriteRule ^(src|config|storage|database|docs|App|Core|vendor)(/|$) - [F,L]
 RewriteRule ^(standalone|Bootstrap|composer)\b - [F,L]
 RewriteRule ^public/.*\.(php\d?|phtml)$ - [F,L]
 RewriteRule \.(sql|md|log|bak|ini|lock|sh|json|txt)$ - [F,L]

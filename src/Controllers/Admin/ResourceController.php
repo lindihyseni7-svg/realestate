@@ -16,80 +16,100 @@ final class ResourceController
 
     private static function resources(): array
     {
+        $icons = ['building' => 'Ndërtesë', 'house' => 'Shtëpi', 'castle' => 'Vilë', 'trees' => 'Tokë', 'store' => 'Lokal', 'briefcase-business' => 'Zyrë', 'warehouse' => 'Depo', 'car' => 'Garazh'];
         return [
+            'agencies' => [
+                'table' => 'agencies',
+                'title' => 'Agjencitë',
+                'singular' => 'agjenci',
+                'new' => 'Agjenci e re',
+                'order' => 'name',
+                'search' => ['name', 'email', 'address'],
+                'slug' => 'name',
+                'columns' => ['name' => 'Emri', 'phone' => 'Telefoni', 'email' => 'Email', 'is_verified' => 'E verifikuar', 'usage' => 'Agjentë'],
+                'usage' => 'SELECT COUNT(*) FROM agents WHERE agency_id = ?',
+                'deletable_in_use' => true,
+                'public' => '/agencies/',
+                'fields' => [
+                    'name' => ['label' => 'Emri i agjencisë', 'rules' => 'required|max:120', 'unique' => true],
+                    'location_id' => ['label' => 'Qyteti', 'rules' => 'int', 'type' => 'select', 'options_sql' => 'SELECT id, name FROM locations ORDER BY name'],
+                    'address' => ['label' => 'Adresa', 'rules' => 'max:190'],
+                    'phone' => ['label' => 'Telefoni', 'rules' => 'phone|max:30'],
+                    'email' => ['label' => 'Email', 'rules' => 'email|max:190', 'type' => 'email'],
+                    'website' => ['label' => 'Faqja e internetit', 'rules' => 'max:190'],
+                    'founded_year' => ['label' => 'Viti i themelimit', 'rules' => 'int|between:1950,' . date('Y'), 'type' => 'number'],
+                    'is_verified' => ['label' => 'Agjenci e verifikuar', 'rules' => 'in:0,1', 'type' => 'checkbox'],
+                    'description' => ['label' => 'Përshkrimi', 'rules' => 'max:2000', 'type' => 'textarea'],
+                ],
+            ],
             'agents' => [
                 'table' => 'agents',
-                'title' => 'Agents',
-                'singular' => 'agent',
+                'title' => 'Agjentët',
+                'singular' => 'agjent',
+                'new' => 'Agjent i ri',
                 'order' => 'name',
-                'search' => ['name', 'email', 'agency'],
-                'columns' => ['name' => 'Name', 'agency' => 'Agency', 'email' => 'Email', 'phone' => 'Phone', 'usage' => 'Listings'],
+                'search' => ['name', 'email'],
+                'slug' => 'name',
+                'columns' => ['name' => 'Emri', 'title' => 'Pozita', 'email' => 'Email', 'phone' => 'Telefoni', 'usage' => 'Prona'],
                 'usage' => 'SELECT COUNT(*) FROM listings WHERE agent_id = ?',
+                'public' => '/agents/',
                 'fields' => [
-                    'name' => ['label' => 'Full name', 'rules' => 'required|max:100'],
-                    'email' => ['label' => 'Email', 'rules' => 'required|email|max:255', 'type' => 'email', 'unique' => true],
-                    'phone' => ['label' => 'Phone', 'rules' => 'phone|max:30'],
-                    'agency' => ['label' => 'Agency', 'rules' => 'max:100'],
-                    'bio' => ['label' => 'Short bio', 'rules' => 'max:1000', 'type' => 'textarea'],
+                    'name' => ['label' => 'Emri dhe mbiemri', 'rules' => 'required|max:100'],
+                    'agency_id' => ['label' => 'Agjencia', 'rules' => 'int', 'type' => 'select', 'options_sql' => 'SELECT id, name FROM agencies ORDER BY name'],
+                    'title' => ['label' => 'Pozita', 'rules' => 'max:80'],
+                    'email' => ['label' => 'Email', 'rules' => 'required|email|max:190', 'type' => 'email', 'unique' => true],
+                    'phone' => ['label' => 'Telefoni', 'rules' => 'phone|max:30'],
+                    'languages' => ['label' => 'Gjuhët', 'rules' => 'max:120'],
+                    'bio' => ['label' => 'Biografia e shkurtër', 'rules' => 'max:1000', 'type' => 'textarea'],
                 ],
             ],
             'types' => [
                 'table' => 'property_types',
-                'title' => 'Property types',
-                'singular' => 'property type',
-                'order' => 'name',
-                'search' => ['name'],
-                'columns' => ['name' => 'Name', 'usage' => 'Listings'],
+                'title' => 'Kategoritë',
+                'singular' => 'kategori',
+                'new' => 'Kategori e re',
+                'order' => 'sort_order, name',
+                'search' => ['name', 'plural'],
+                'slug' => 'plural',
+                'columns' => ['name' => 'Emri', 'plural' => 'Shumësi', 'has_rooms' => 'Ka dhoma', 'usage' => 'Prona'],
                 'usage' => 'SELECT COUNT(*) FROM listings WHERE type_id = ?',
                 'fields' => [
-                    'name' => ['label' => 'Name', 'rules' => 'required|max:50', 'unique' => true],
+                    'name' => ['label' => 'Emri (njëjës)', 'rules' => 'required|max:50', 'unique' => true],
+                    'plural' => ['label' => 'Emri (shumës)', 'rules' => 'required|max:50'],
+                    'icon' => ['label' => 'Ikona', 'rules' => 'required|in:' . implode(',', array_keys($icons)), 'type' => 'select', 'options' => $icons],
+                    'sort_order' => ['label' => 'Renditja', 'rules' => 'int|between:0,100', 'type' => 'number'],
+                    'has_rooms' => ['label' => 'Ka dhoma gjumi (banesa, shtëpi)', 'rules' => 'in:0,1', 'type' => 'checkbox'],
                 ],
             ],
             'locations' => [
                 'table' => 'locations',
-                'title' => 'Locations',
-                'singular' => 'location',
+                'title' => 'Qytetet',
+                'singular' => 'qytet',
+                'new' => 'Qytet i ri',
                 'order' => 'name',
-                'search' => ['name'],
-                'columns' => ['name' => 'Name', 'type' => 'Kind', 'usage' => 'Listings'],
+                'search' => ['name', 'region'],
+                'slug' => 'name',
+                'columns' => ['name' => 'Emri', 'region' => 'Rajoni', 'latitude' => 'Gjerësia', 'longitude' => 'Gjatësia', 'usage' => 'Prona'],
                 'usage' => 'SELECT COUNT(*) FROM listings WHERE location_id = ?',
                 'fields' => [
-                    'name' => ['label' => 'Name', 'rules' => 'required|max:100', 'unique' => true],
-                    'type' => ['label' => 'Kind', 'rules' => 'required|in:City,Neighborhood,Village', 'type' => 'select',
-                        'options' => ['City' => 'City', 'Neighborhood' => 'Neighborhood', 'Village' => 'Village']],
+                    'name' => ['label' => 'Emri', 'rules' => 'required|max:80', 'unique' => true],
+                    'region' => ['label' => 'Rajoni', 'rules' => 'max:80'],
+                    'latitude' => ['label' => 'Gjerësia gjeografike', 'rules' => 'numeric|between:41.8,43.3', 'help' => 'P.sh. 42.6629 për Prishtinën. Përdoret për hartën.'],
+                    'longitude' => ['label' => 'Gjatësia gjeografike', 'rules' => 'numeric|between:20,21.9', 'help' => 'P.sh. 21.1655.'],
                 ],
             ],
             'amenities' => [
                 'table' => 'amenities',
-                'title' => 'Amenities',
-                'singular' => 'amenity',
+                'title' => 'Karakteristikat',
+                'singular' => 'karakteristikë',
+                'new' => 'Karakteristikë e re',
                 'order' => 'name',
                 'search' => ['name'],
-                'columns' => ['name' => 'Name', 'usage' => 'Listings'],
+                'columns' => ['name' => 'Emri', 'usage' => 'Prona'],
                 'usage' => 'SELECT COUNT(*) FROM amenity_listing WHERE amenity_id = ?',
                 'deletable_in_use' => true,
                 'fields' => [
-                    'name' => ['label' => 'Name', 'rules' => 'required|max:50', 'unique' => true],
-                ],
-            ],
-            'users' => [
-                'table' => 'users',
-                'title' => 'Users',
-                'singular' => 'user',
-                'order' => 'first_name, last_name',
-                'search' => ['first_name', 'last_name', 'email'],
-                'columns' => ['first_name' => 'First name', 'last_name' => 'Last name', 'email' => 'Email', 'role' => 'Role', 'last_login_at' => 'Last sign-in'],
-                'fields' => [
-                    'first_name' => ['label' => 'First name', 'rules' => 'required|max:30'],
-                    'last_name' => ['label' => 'Last name', 'rules' => 'required|max:30'],
-                    'email' => ['label' => 'Email', 'rules' => 'required|email|max:255', 'type' => 'email', 'unique' => true],
-                    'phone' => ['label' => 'Phone', 'rules' => 'phone|max:30'],
-                    'role' => ['label' => 'Role', 'rules' => 'required|in:admin,viewer', 'type' => 'select',
-                        'options' => ['admin' => 'Admin (full access)', 'viewer' => 'Viewer (read-only)']],
-                    'status' => ['label' => 'Account', 'rules' => 'required|in:1,0', 'type' => 'select',
-                        'options' => ['1' => 'Active', '0' => 'Disabled']],
-                    'password' => ['label' => 'Password', 'rules' => 'min:10|max:72', 'type' => 'password',
-                        'help' => 'At least 10 characters. Leave empty to keep the current password.'],
+                    'name' => ['label' => 'Emri', 'rules' => 'required|max:60', 'unique' => true],
                 ],
             ],
         ];
@@ -102,7 +122,7 @@ final class ResourceController
 
     public function index(string $resource): void
     {
-        require_login();
+        require_staff();
         $c = $this->config($resource);
         $q = mb_substr(input('q'), 0, 80);
 
@@ -141,33 +161,33 @@ final class ResourceController
             'rows' => $rows,
             'pager' => $pager,
             'q' => $q,
-        ], 'layouts/admin');
+        ], 'layouts/panel');
     }
 
     public function create(string $resource): void
     {
-        require_login();
+        require_staff();
         $c = $this->config($resource);
         view('admin/resources/form', [
-            'pageTitle' => 'New ' . $c['singular'],
+            'pageTitle' => $c['new'],
             'resource' => $resource,
             'config' => $c,
             'record' => null,
-        ], 'layouts/admin');
+        ], 'layouts/panel');
     }
 
     public function edit(string $resource, string $id): void
     {
-        require_login();
+        require_staff();
         $c = $this->config($resource);
         $record = $this->find($c, (int) $id) ?? abort(404);
         unset($record['password']);
         view('admin/resources/form', [
-            'pageTitle' => 'Edit ' . $c['singular'],
+            'pageTitle' => 'Ndrysho: ' . ($record['name'] ?? $c['singular']),
             'resource' => $resource,
             'config' => $c,
             'record' => $record,
-        ], 'layouts/admin');
+        ], 'layouts/panel');
     }
 
     public function store(string $resource): void
@@ -176,64 +196,55 @@ final class ResourceController
         $c = $this->config($resource);
         $data = $this->validate($c, null, "/admin/{$resource}/new");
 
+        if (isset($c['slug'])) {
+            $data['slug'] = $this->uniqueSlug($c, (string) $data[$c['slug']], null);
+        }
         $columns = array_keys($data);
         db()->prepare("INSERT INTO {$c['table']} (" . implode(', ', $columns) . ', created_at, updated_at)
             VALUES (:' . implode(', :', $columns) . ', NOW(), NOW())')->execute($data);
 
-        flash('success', ucfirst($c['singular']) . ' added.');
+        flash('success', 'U shtua me sukses.');
         redirect("/admin/{$resource}");
     }
 
     public function update(string $resource, string $id): void
     {
-        $user = require_admin();
+        require_admin();
         $c = $this->config($resource);
         $this->find($c, (int) $id) ?? abort(404);
         $data = $this->validate($c, (int) $id, "/admin/{$resource}/{$id}");
-
-        if ($resource === 'users' && (int) $id === $user['id'] && ($data['role'] !== 'admin' || $data['status'] !== '1')) {
-            with_input(['role' => 'You can\'t remove your own admin access or disable your own account.']);
-            redirect("/admin/{$resource}/{$id}");
+        if (isset($c['slug'])) {
+            $data['slug'] = $this->uniqueSlug($c, (string) $data[$c['slug']], (int) $id);
         }
 
         $sets = implode(', ', array_map(static fn ($col) => "{$col} = :{$col}", array_keys($data)));
         $data['id'] = (int) $id;
         db()->prepare("UPDATE {$c['table']} SET {$sets}, updated_at = NOW() WHERE id = :id")->execute($data);
 
-        if ($resource === 'users' && (int) $id === $user['id']) {
-            $_SESSION['user']['name'] = trim($data['first_name'] . ' ' . $data['last_name']);
-            $_SESSION['user']['email'] = $data['email'];
-        }
-
-        flash('success', 'Changes saved.');
+        flash('success', 'Ndryshimet u ruajtën.');
         redirect("/admin/{$resource}");
     }
 
     public function destroy(string $resource, string $id): void
     {
-        $user = require_admin();
+        require_admin();
         $c = $this->config($resource);
         $record = $this->find($c, (int) $id) ?? abort(404);
 
-        if ($resource === 'users' && (int) $id === $user['id']) {
-            flash('error', 'You can\'t delete your own account.');
-            redirect("/admin/{$resource}");
-        }
-
-        // Types, locations and agents are referenced by listings; deleting them
-        // would cascade and silently remove listings, so it is blocked instead.
+        // Categories and cities are referenced by listings, so deleting one that is
+        // in use is blocked; agents in use would leave listings without a contact.
         if (isset($c['usage']) && empty($c['deletable_in_use'])) {
             $usage = db()->prepare($c['usage']);
             $usage->execute([(int) $id]);
             $count = (int) $usage->fetchColumn();
             if ($count > 0) {
-                flash('error', sprintf('"%s" is used by %s. Move those listings first.', $record['name'] ?? '', plural($count, 'listing', 'listings')));
+                flash('error', sprintf('"%s" përdoret nga %d prona. Zhvendosini ato më parë.', $record['name'] ?? '', $count));
                 redirect("/admin/{$resource}");
             }
         }
 
         db()->prepare("DELETE FROM {$c['table']} WHERE id = ?")->execute([(int) $id]);
-        flash('success', ucfirst($c['singular']) . ' deleted.');
+        flash('success', 'U fshi me sukses.');
         redirect("/admin/{$resource}");
     }
 
@@ -252,9 +263,6 @@ final class ResourceController
             $rules[$name] = $field['rules'];
             $labels[$name] = $field['label'];
         }
-        if ($c['table'] === 'users' && $id === null) {
-            $rules['password'] = 'required|' . $rules['password'];
-        }
 
         $v = Validator::make($_POST, $rules, $labels);
         $data = $v->validated();
@@ -264,7 +272,7 @@ final class ResourceController
                 $stmt = db()->prepare("SELECT COUNT(*) FROM {$c['table']} WHERE {$name} = ? AND id <> ?");
                 $stmt->execute([$data[$name], $id ?? 0]);
                 if ((int) $stmt->fetchColumn() > 0) {
-                    $v->addError($name, $field['label'] . ' is already in use.');
+                    $v->addError($name, 'Vlera "' . $data[$name] . '" ekziston tashmë.');
                 }
             }
         }
@@ -277,13 +285,28 @@ final class ResourceController
         if (array_key_exists('email', $data) && $data['email'] !== null) {
             $data['email'] = mb_strtolower($data['email']);
         }
-        if ($c['table'] === 'users') {
-            if ($data['password'] === null) {
-                unset($data['password']);
-            } else {
-                $data['password'] = password_hash($data['password'], PASSWORD_DEFAULT);
+        foreach ($c['fields'] as $name => $field) {
+            $type = $field['type'] ?? 'text';
+            if ($type === 'checkbox') {
+                $data[$name] = isset($_POST[$name]) ? 1 : 0;
+            } elseif ($type === 'select' && isset($field['options_sql'])) {
+                $data[$name] = $data[$name] === null ? null : (int) $data[$name];
             }
         }
         return $data;
+    }
+
+    private function uniqueSlug(array $c, string $source, ?int $id): string
+    {
+        $base = \RealEstate\Core\Str::slug($source) ?: 'item';
+        $slug = $base;
+        $stmt = db()->prepare("SELECT COUNT(*) FROM {$c['table']} WHERE slug = ? AND id <> ?");
+        for ($i = 2; ; $i++) {
+            $stmt->execute([$slug, $id ?? 0]);
+            if ((int) $stmt->fetchColumn() === 0) {
+                return $slug;
+            }
+            $slug = $base . '-' . $i;
+        }
     }
 }
